@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CertiGen OS - ระบบออกเกียรติบัตรอัตโนมัติ</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,300;0,400;0,700;1,300&family=Sarabun:ital,wght@0,300;0,400;0,700;1,300&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        /* จำลองฟอนต์ TH Sarabun New ด้วย Sarabun */
+        .font-th-sarabun { font-family: 'Sarabun', sans-serif; }
+        .font-kanit { font-family: 'Kanit', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans overflow-hidden h-screen flex">
+
+    <aside class="w-80 bg-slate-950 border-r border-slate-800 flex flex-col justify-between p-6 shrink-0">
+        <div>
+            <div class="flex items-center gap-3 mb-8">
+                <div class="p-2 bg-blue-600 rounded-lg text-white font-bold text-lg">⚙️</div>
+                <h1 class="text-xl font-bold tracking-wider">CertiGen OS</h1>
+            </div>
+
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">อัปโหลดไฟล์</div>
+            <div class="space-y-2">
+                <label class="flex items-center gap-3 p-3 bg-slate-900/50 hover:bg-slate-900 border border-slate-800 rounded-xl cursor-pointer transition text-sm">
+                    <span class="text-blue-500">🖼️</span>
+                    <span>อัปโหลดภาพ Template</span>
+                    <input type="file" id="upload-bg" accept="image/*" class="hidden" />
+                </label>
+                <label class="flex items-center gap-3 p-3 bg-slate-900/50 hover:bg-slate-900 border border-slate-800 rounded-xl cursor-pointer transition text-sm">
+                    <span class="text-emerald-500">📊</span>
+                    <span>อัปโหลดรายชื่อ (.CSV)</span>
+                    <input type="file" id="upload-csv" accept=".csv" class="hidden" />
+                </label>
+            </div>
+        </div>
+        <div>
+            <button id="btn-export-json" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition font-medium">
+                Export Configuration (JSON)
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-y-auto p-8">
+        
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold">ระบบออกเกียรติบัตรอัตโนมัติ</h2>
+            <p class="text-sm text-slate-400">ปรับแต่งตำแหน่ง แสดงผลแบบเรียลไทม์ (WYSIWYG)</p>
+          </div>
+          <div class="flex gap-3 text-sm font-medium">
+            <button id="btn-download-png" class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer transition">
+              💾 ดาวน์โหลด PNG
+            </button>
+            <button id="btn-download-pdf" class="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg cursor-pointer transition">
+              📄 ดาวน์โหลด PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          <div class="lg:col-span-2 space-y-4">
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                <div id="cert-preview" class="relative w-full aspect-[297/210] bg-white shadow-xl overflow-hidden select-none font-th-sarabun text-black">
+                    <div id="no-template-msg" class="absolute inset-0 border-8 border-amber-500 bg-amber-50/10 flex flex-col items-center justify-center p-4 text-center">
+                        <p class="text-slate-400 text-sm">ยังไม่มีภาพแม่แบบพื้นหลัง (ระบบใช้ตำแหน่งเริ่มต้น X: 50% Y: 43%)</p>
+                        <p class="text-amber-500/70 text-xs mt-1">กรุณาอัปโหลดรูปภาพเกียรติบัตรแนวนอนที่เมนูด้านซ้าย</p>
+                    </div>
+                    <img id="cert-bg" class="absolute inset-0 w-full h-full object-cover hidden" alt="Template" />
+
+                    <div id="layer-name" class="absolute transition-all whitespace-nowrap origin-center" style="left: 50%; top: 43%; transform: translate(-50%, -50%);">นายสมชาย ใจดี</div>
+                    <div id="layer-school" class="absolute transition-all whitespace-nowrap origin-center" style="left: 50%; top: 53%; transform: translate(-50%, -50%);">โรงเรียนวิทยาการคอมพิวเตอร์</div>
+                    <div id="layer-course" class="absolute transition-all whitespace-nowrap origin-center" style="left: 50%; top: 62%; transform: translate(-50%, -50%);">หลักสูตร พัฒนาเว็บแอปพลิเคชันด้วย Next.js 14</div>
+                    <div id="layer-date" class="absolute transition-all whitespace-nowrap origin-center" style="left: 50%; top: 75%; transform: translate(-50%, -50%);">วันที่ 23 มิถุนายน พ.ศ. 2026</div>
+                </div>
+            </div>
+            
+            <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <label class="text-slate-400 block mb-1">ชื่อ - นามสกุล (Auto-fit ทำงานอัตโนมัติ)</label>
+                <input type="text" id="input-name" value="นายสมชาย ใจดี" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"/>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">โรงเรียน / หน่วยงาน</label>
+                <input type="text" id="input-school" value="โรงเรียนวิทยาการคอมพิวเตอร์" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"/>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">หลักสูตรการสัมมนา/ฝึกอบรม</label>
+                <input type="text" id="input-course" value="หลักสูตร พัฒนาเว็บแอปพลิเคชันด้วย Next.js 14" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"/>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">วันที่ระบุในเอกสาร</label>
+                <input type="text" id="input-date" value="วันที่ 23 มิถุนายน พ.ศ. 2026" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-blue-500"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-6">
+            <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-6 text-xs">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-300 mb-3">1. เลือกเลเยอร์ข้อความที่ต้องการย้าย</h3>
+                <div class="grid grid-cols-2 gap-2" id="layer-selector">
+                    <button data-layer="name" class="py-2 px-3 bg-blue-600/20 text-blue-400 border border-blue-500/50 rounded-lg font-medium transition cursor-pointer">ชื่อผู้รับ</button>
+                    <button data-layer="school" class="py-2 px-3 bg-slate-900 text-slate-400 border border-slate-800 hover:bg-slate-800 rounded-lg font-medium transition cursor-pointer">หน่วยงาน</button>
+                    <button data-layer="course" class="py-2 px-3 bg-slate-900 text-slate-400 border border-slate-800 hover:bg-slate-800 rounded-lg font-medium transition cursor-pointer">หลักสูตร</button>
+                    <button data-layer="date" class="py-2 px-3 bg-slate-900 text-slate-400 border border-slate-800 hover:bg-slate-800 rounded-lg font-medium transition cursor-pointer">วันที่</button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-semibold text-slate-300 mb-3">2. ตั้งค่าสไตล์ฟอนต์ (ส่งผลทั้งแผ่น)</h3>
+                <div class="space-y-3">
+                  <div>
+                    <label class="text-slate-400 block mb-1">Font Family</label>
+                    <select id="cfg-font" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-slate-200">
+                      <option value="font-th-sarabun">TH Sarabun New / Sarabun</option>
+                      <option value="font-kanit">Kanit</option>
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="text-slate-400 block mb-1">ขนาดฟอนต์ชื่อ (px)</label>
+                      <input type="number" id="cfg-size" value="42" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-slate-200" />
+                    </div>
+                    <div>
+                      <label class="text-slate-400 block mb-1">สีตัวอักษร</label>
+                      <input type="color" id="cfg-color" value="#1E40AF" class="w-full h-9 bg-slate-900 border border-slate-800 rounded-lg px-1 py-1 text-slate-200 cursor-pointer" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="text-slate-400 block mb-1">ความหนา</label>
+                      <select id="cfg-weight" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-slate-200">
+                        <option value="bold" selected>Bold (หนา)</option>
+                        <option value="normal">Normal (ปกติ)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="text-slate-400 block mb-1">การจัดวางแนว</label>
+                      <select id="cfg-align" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-2 text-slate-200">
+                        <option value="center" selected>กึ่งกลาง (Center)</option>
+                        <option value="left">ชิดซ้าย (Left)</option>
+                        <option value="right">ชิดขวา (Right)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-semibold text-slate-300 mb-3">3. ปรับพิกัดแกนด้วยสไลเดอร์</h3>
+                <div class="space-y-3">
+                  <div>
+                    <div class="flex justify-between text-slate-400 mb-1">
+                      <span>พิกัดแกน X (แนวนอน)</span>
+                      <span id="val-x" class="text-blue-400">50%</span>
+                    </div>
+                    <input type="range" id="range-x" min="0" max="100" value="50" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-slate-400 mb-1">
+                      <span>พิกัดแกน Y (แนวตั้ง)</span>
+                      <span id="val-y" class="text-blue-400">43%</span>
+                    </div>
+                    <input type="range" id="range-y" min="0" max="100" value="43" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div id="batch-panel" class="mt-8 bg-slate-950 p-6 rounded-2xl border border-slate-800 hidden">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-lg font-bold text-emerald-400">พบบันทึกข้อมูลกลุ่มจากระบบ CSV</h3>
+                <p class="text-xs text-slate-400">คุณสามารถสั่งรวมไฟล์บีบอัด (.ZIP) ทั้งหมดได้ทันที</p>
+              </div>
+              <button id="btn-download-zip" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition cursor-pointer">
+                📦 ดาวน์โหลดทั้งหมดเป็น .ZIP
+              </button>
+            </div>
+            
+            <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 text-xs">
+              <table class="w-full text-left border-collapse" id="table-participants">
+                <thead>
+                  <tr class="bg-slate-900 text-slate-400">
+                    <th class="p-3 border-b border-slate-800">ชื่อ-นามสกุล</th>
+                    <th class="p-3 border-b border-slate-800">หน่วยงาน / โรงเรียน</th>
+                    <th class="p-3 border-b border-slate-800">หลักสูตร</th>
+                    <th class="p-3 border-b border-slate-800">วันที่</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 text-slate-300">
+                    </tbody>
+              </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="hidden-render-zone" class="fixed top-[-9999px] left-[-9999px] pointer-events-none"></div>
+
+    <script>
+        // State Configuration ของ App
+        let activeLayer = 'name';
+        const positions = {
+            name: { x: 50, y: 43 },
+            school: { x: 50, y: 53 },
+            course: { x: 50, y: 62 },
+            date: { x: 50, y: 75 }
+        };
+        let participantsData = [];
+
+        // DOM Elements
+        const previewEl = document.getElementById('cert-preview');
+        const bgImg = document.getElementById('cert-bg');
+        const noTemplateMsg = document.getElementById('no-template-msg');
+        
+        // ฟังก์ชันล้างและคำนวณ Auto-fit สำหรับเลเยอร์ชื่อ
+        function applyStylesAndAutoFit() {
+            const fontStyle = document.getElementById('cfg-font').value;
+            const baseFontSize = parseInt(document.getElementById('cfg-size').value) || 42;
+            const fontColor = document.getElementById('cfg-color').value;
+            const fontWeight = document.getElementById('cfg-weight').value;
+            const align = document.getElementById('cfg-align').value;
+
+            // ปรับแต่งคลาส Font ทั่วทั้งแผ่น
+            previewEl.className = `relative w-full aspect-[297/210] bg-white shadow-xl overflow-hidden select-none text-black ${fontStyle}`;
+
+            // อัปเดตข้อความในแต่ละ layer ตามอินพุต
+            document.getElementById('layer-name').innerText = document.getElementById('input-name').value || 'ชื่อ - นามสกุล';
+            document.getElementById('layer-school').innerText = document.getElementById('input-school').value || '';
+            document.getElementById('layer-course').innerText = document.getElementById('input-course').value || '';
+            document.getElementById('layer-date').innerText = document.getElementById('input-date').value || '';
+
+            // ใช้สไตล์กับทุกเลเยอร์
+            ['name', 'school', 'course', 'date'].forEach(layer => {
+                const el = document.getElementById(`layer-${layer}`);
+                el.style.color = fontColor;
+                el.style.fontWeight = fontWeight;
+                
+                // คำนวณขยับตามการจัดแนว Alignment
+                if(align === 'center') el.style.transform = 'translate(-50%, -50%)';
+                else if(align === 'right') el.style.transform = 'translate(-100%, -50%)';
+                else el.style.transform = 'translate(0%, -50%)';
+
+                if(layer !== 'name') {
+                    el.style.fontSize = `${baseFontSize * 0.65}px`; // ข้อความส่วนอื่นย่อลงมาเป็นสัดส่วน
+                }
+            });
+
+            // เจาะจงทำ Auto-Fit ที่ Layer ชื่อผู้รับ
+            const nameEl = document.getElementById('layer-name');
+            let currentSize = baseFontSize;
+            nameEl.style.fontSize = `${currentSize}px`;
+            const maxWidth = previewEl.offsetWidth * 0.65; // จำกัดพื้นที่ความกว้างชื่อไม่เกิน 65% ของเกียรติบัตร
+
+            while (nameEl.offsetWidth > maxWidth && currentSize > 12) {
+                currentSize--;
+                nameEl.style.fontSize = `${currentSize}px`;
+            }
+        }
+
+        // อัปเดตค่าพิกัดพิกเซลตาม Slider
+        function updateSlidersUI() {
+            document.getElementById('range-x').value = positions[activeLayer].x;
+            document.getElementById('range-y').value = positions[activeLayer].y;
+            document.getElementById('val-x').innerText = positions[activeLayer].x + '%';
+            document.getElementById('val-y').innerText = positions[activeLayer].y + '%';
+        }
+
+        function applyPositions() {
+            ['name', 'school', 'course', 'date'].forEach(layer => {
+                const el = document.getElementById(`layer-${layer}`);
+                el.style.left = `${positions[layer].x}%`;
+                el.style.top = `${positions[layer].y}%`;
+            });
+        }
+
+        // จัดการเหตุการณ์เปลี่ยน Layer ที่ทำงานอยู่
+        document.getElementById('layer-selector').addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            
+            document.querySelectorAll('#layer-selector button').forEach(b => b.className = "py-2 px-3 bg-slate-900 text-slate-400 border border-slate-800 hover:bg-slate-800 rounded-lg font-medium transition cursor-pointer");
+            btn.className = "py-2 px-3 bg-blue-600/20 text-blue-400 border border-blue-500/50 rounded-lg font-medium transition cursor-pointer";
+            
+            activeLayer = btn.dataset.layer;
+            updateSlidersUI();
+        });
+
+        // จัดการเลื่อนแกน X / Y
+        document.getElementById('range-x').addEventListener('input', (e) => {
+            positions[activeLayer].x = e.target.value;
+            document.getElementById('val-x').innerText = e.target.value + '%';
+            applyPositions();
+        });
+        document.getElementById('range-y').addEventListener('input', (e) => {
+            positions[activeLayer].y = e.target.value;
+            document.getElementById('val-y').innerText = e.target.value + '%';
+            applyPositions();
+        });
+
+        // ตรวจจับพิมพ์ฟอร์ม Realtime 
+        ['input-name', 'input-school', 'input-course', 'input-date', 'cfg-font', 'cfg-size', 'cfg-color', 'cfg-weight', 'cfg-align'].forEach(id => {
+            document.getElementById(id).addEventListener('input', applyStylesAndAutoFit);
+        });
+
+        // อัปโหลดไฟล์ Template ภาพพื้นหลัง
+        document.getElementById('upload-bg').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(file) {
+                const url = URL.createObjectURL(file);
+                bgImg.src = url;
+                bgImg.classList.remove('hidden');
+                noTemplateMsg.classList.add('hidden');
+            }
+        });
+
+        // อัปโหลดและแกะไฟล์ CSV รายชื่อกลุ่ม
+        document.getElementById('upload-csv').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const text = evt.target.result;
+                const lines = text.split('\n');
+                participantsData = [];
+                
+                const tbody = document.querySelector('#table-participants tbody');
+                tbody.innerHTML = '';
+
+                for(let i = 1; i < lines.length; i++) {
+                    const row = lines[i].trim();
+                    if(!row) continue;
+                    const cols = row.split(',').map(c => c.trim());
+                    if(cols.length >= 4) {
+                        participantsData.push({ name: cols[0], school: cols[1], course: cols[2], date: cols[3] });
+                        
+                        // เติมตาราง UI ให้ผู้ใช้เห็น
+                        tbody.innerHTML += `<tr class="hover:bg-slate-900/40">
+                            <td class="p-3 font-medium text-slate-100">${cols[0]}</td>
+                            <td class="p-3">${cols[1]}</td>
+                            <td class="p-3">${cols[2]}</td>
+                            <td class="p-3">${cols[3]}</td>
+                        </tr>`;
+                    }
+                }
+                if(participantsData.length > 0) {
+                    document.getElementById('batch-panel').classList.remove('hidden');
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        // ดึงไฟล์ JSON ค่า Configuration ออกมาเซฟเก็บไว้ได้
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+            const currentConfig = {
+                fontStyle: document.getElementById('cfg-font').value,
+                fontSize: document.getElementById('cfg-size').value,
+                fontColor: document.getElementById('cfg-color').value,
+                fontWeight: document.getElementById('cfg-weight').value,
+                align: document.getElementById('cfg-align').value,
+                positions: positions
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentConfig, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", "certificate-config.json");
+            dlAnchor.click();
+        });
+
+        // ดาวน์โหลดชิ้นเดี่ยวเป็น PNG (คุณภาพสูง 300 DPI ด้วยการ scale คูณ 3)
+        document.getElementById('btn-download-png').addEventListener('click', () => {
+            html2canvas(previewEl, { scale: 3, useCORS: true, allowTaint: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${document.getElementById('input-name').value || 'certificate'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        });
+
+        // ดาวน์โหลดชิ้นเดี่ยวเป็น PDF ขนาดสัดส่วน A4 แนวนอนพอดีเป๊ะ
+        document.getElementById('btn-download-pdf').addEventListener('click', () => {
+            html2canvas(previewEl, { scale: 3, useCORS: true }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                pdf.addImage(imgData, 'PNG', 0, 0, 297, 210);
+                pdf.save(`${document.getElementById('input-name').value || 'certificate'}.pdf`);
+            });
+        });
+
+        // ดาวน์โหลดกลุ่ม บีบอัดเป็นไฟล์ .ZIP
+        document.getElementById('btn-download-zip').addEventListener('click', async () => {
+            if(participantsData.length === 0) return;
+            
+            const btn = document.getElementById('btn-download-zip');
+            btn.innerText = '⏳ กำลังประมวลผลไฟล์ ZIP...';
+            btn.disabled = true;
+
+            const zip = new JSZip();
+            const renderZone = document.getElementById('hidden-render-zone');
+            
+            // โคลนตัว Preview ไปแอบเรนเดอร์ในพิกเซลขนาดมาตรฐานกว้างเพื่อความละเอียดที่ชัดเจน
+            for (let i = 0; i < participantsData.length; i++) {
+                const item = participantsData[i];
+                renderZone.innerHTML = `
+                    <div id="temp-render" class="${previewEl.className} style="width: 1123px; height: 794px; position: relative;">
+                        ${previewEl.innerHTML}
+                    </div>
+                `;
+                
+                const tempEl = document.getElementById('temp-render');
+                // สลับชื่อในโครงสร้างชั่วคราว
+                tempEl.querySelector('#layer-name').innerText = item.name;
+                tempEl.querySelector('#layer-school').innerText = item.school;
+                tempEl.querySelector('#layer-course').innerText = item.course;
+                tempEl.querySelector('#layer-date').innerText = item.date;
+
+                // รอประมวลผลวาดภาพเสร็จสิ้น
+                const canvas = await html2canvas(tempEl, { scale: 2, useCORS: true });
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                zip.file(`เกียรติบัตร_${item.name}.png`, blob);
+            }
+
+            zip.generateAsync({ type: 'blob' }).then(content => {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = 'เกียรติบัตรทั้งหมด.zip';
+                link.click();
+                
+                btn.innerText = '📦 ดาวน์โหลดทั้งหมดเป็น .ZIP';
+                btn.disabled = false;
+                renderZone.innerHTML = '';
+            });
+        });
+
+        // สั่งให้ระบบทำงานคำนวณเบื้องต้นตั้งแต่เริ่มต้นเปิดเว็บ
+        applyStylesAndAutoFit();
+        updateSlidersUI();
+    </script>
+</body>
+</html>
